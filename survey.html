@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>現地調査 - 外壁改修工事</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="shared.js"></script>
+<style id="shared-styles"></style>
+<style>
+.survey-header-bar { background: #fff; border-bottom: 1px solid #e0e0da; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.survey-header-bar .prop-name { font-weight: 700; color: #2c3e50; }
+
+/* Main tabs */
+.main-tabs { display: flex; gap: 0; border-bottom: 2px solid #ddd; margin-bottom: 20px; }
+.main-tab { padding: 12px 28px; cursor: pointer; font-size: 0.92rem; font-weight: 600; color: #999; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+.main-tab.active { color: #2c3e50; border-bottom-color: #e67e22; }
+.main-tab:hover:not(.active) { color: #666; }
+.main-tab .tab-count { font-size: 0.68rem; background: #eee; padding: 1px 7px; border-radius: 10px; font-weight: 700; }
+.main-tab.active .tab-count { background: #e67e22; color: #fff; }
+
+/* Category nav */
+.cat-nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; position: sticky; top: 0; z-index: 10; background: #f0f0ea; padding: 10px 0; }
+.cat-nav-btn { padding: 6px 14px; border-radius: 20px; font-size: 0.78rem; font-weight: 600; cursor: pointer; border: 1px solid #ddd; background: #fff; color: #666; transition: all 0.2s; text-decoration: none; white-space: nowrap; }
+.cat-nav-btn:hover { border-color: #999; }
+.cat-nav-btn .cat-count { font-size: 0.65rem; background: #eee; padding: 0 5px; border-radius: 8px; margin-left: 4px; }
+
+/* Survey table */
+.survey-cat { margin-bottom: 20px; }
+.survey-cat-header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 8px 8px 0 0; color: #fff; font-weight: 700; font-size: 0.92rem; cursor: pointer; user-select: none; }
+.survey-cat-header .cat-toggle { margin-left: auto; font-size: 0.75rem; opacity: 0.8; }
+.survey-cat-header .cat-stats { font-size: 0.72rem; font-weight: 400; opacity: 0.85; }
+.survey-items { background: #fff; border: 1px solid #e0e0da; border-top: none; border-radius: 0 0 8px 8px; overflow: hidden; }
+.survey-item { border-bottom: 1px solid #f0f0ea; }
+.survey-item:last-child { border-bottom: none; }
+.survey-item-main { display: flex; align-items: center; gap: 8px; padding: 8px 14px; transition: background 0.15s; }
+.survey-item-main:hover { background: #fafaf8; }
+.survey-item-main.disabled { opacity: 0.4; }
+.survey-item-main input[type="checkbox"] { width: 17px; height: 17px; accent-color: #27ae60; cursor: pointer; flex-shrink: 0; }
+.survey-item-name { font-weight: 600; font-size: 0.85rem; color: #2c3e50; min-width: 170px; }
+.survey-item-supplement input { width: 110px; padding: 3px 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.78rem; background: #fafaf8; }
+.survey-item-qty { display: flex; align-items: center; gap: 4px; }
+.survey-item-qty input[type="number"] { width: 80px; padding: 5px 8px; border: 1px solid #d0d0ca; border-radius: 4px; font-size: 0.88rem; text-align: right; background: #fafaf8; font-weight: 600; }
+.survey-item-qty input[type="number"]:focus { border-color: #2c3e50; background: #fff; outline: none; box-shadow: 0 0 0 2px rgba(44,62,80,0.1); }
+.survey-item-qty .qty-unit { font-size: 0.75rem; color: #999; min-width: 28px; }
+.survey-item-note input { width: 100%; padding: 3px 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.78rem; background: #fafaf8; }
+.survey-item-note input:focus { border-color: #2c3e50; background: #fff; outline: none; }
+.survey-item-note { flex: 1; min-width: 80px; }
+.survey-item-expand { background: none; border: none; cursor: pointer; color: #2980b9; font-size: 0.72rem; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; }
+.survey-item-expand:hover { background: #e8f4fd; }
+
+/* Item photo button */
+.item-photo-btn { background: none; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; font-size: 0.72rem; padding: 2px 7px; color: #888; flex-shrink: 0; transition: all 0.15s; display: flex; align-items: center; gap: 3px; }
+.item-photo-btn:hover { background: #e8f4fd; border-color: #2980b9; color: #2980b9; }
+.item-photo-btn.has-photos { border-color: #27ae60; color: #27ae60; background: #e8f5e1; }
+.item-photo-count { font-size: 0.62rem; font-weight: 700; }
+
+/* Item photos area */
+.item-photos-area { padding: 8px 14px 10px 46px; background: #f8f9fa; border-top: 1px dashed #e0e0da; }
+.item-photos-grid { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.item-photo-thumb { position: relative; width: 100px; height: 75px; border-radius: 6px; overflow: hidden; border: 1px solid #ddd; cursor: pointer; flex-shrink: 0; }
+.item-photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.item-photo-thumb .thumb-delete { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.6); color: #fff; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 0.65rem; cursor: pointer; display: none; line-height: 18px; text-align: center; }
+.item-photo-thumb:hover .thumb-delete { display: block; }
+.item-photo-thumb .thumb-note { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.55); color: #fff; font-size: 0.55rem; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-photo-add { width: 100px; height: 75px; border: 2px dashed #ccc; border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #bbb; font-size: 1.2rem; transition: all 0.15s; flex-shrink: 0; }
+.item-photo-add:hover { border-color: #2980b9; color: #2980b9; background: #e8f4fd; }
+.item-photo-add input { display: none; }
+
+/* Breakdown */
+.survey-breakdown { background: #f8f9fa; padding: 6px 14px 10px 46px; border-top: 1px dashed #e0e0da; }
+.breakdown-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.8rem; }
+.breakdown-row .bd-label { color: #888; min-width: 100px; font-size: 0.78rem; }
+.breakdown-row input[type="number"] { width: 80px; padding: 3px 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.82rem; text-align: right; background: #fff; }
+.breakdown-row input[type="number"]:focus { border-color: #2980b9; outline: none; }
+.breakdown-row .bd-unit { font-size: 0.72rem; color: #bbb; }
+.breakdown-sum { font-size: 0.72rem; color: #27ae60; margin-left: auto; font-weight: 600; }
+
+/* Photo section (gallery tab) */
+.photo-drop-zone { border: 2px dashed #bbb; border-radius: 10px; padding: 24px; text-align: center; color: #999; cursor: pointer; transition: all 0.25s; background: #fafaf8; }
+.photo-drop-zone:hover, .photo-drop-zone.dragover { border-color: #2980b9; background: #e8f4fd; color: #2980b9; }
+.photo-drop-zone input[type="file"] { display: none; }
+.photo-drop-sm { border-width: 1px; padding: 10px; border-radius: 6px; }
+.photo-filter-bar { display: flex; gap: 6px; margin: 12px 0 8px; flex-wrap: wrap; }
+.photo-filter-btn { padding: 4px 12px; border: 1px solid #ddd; border-radius: 16px; font-size: 0.73rem; cursor: pointer; background: #fff; color: #666; transition: all 0.2s; }
+.photo-filter-btn.active { background: #2c3e50; color: #fff; border-color: #2c3e50; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.photo-card { background: #fff; border-radius: 8px; border: 1px solid #e0e0da; overflow: hidden; }
+.photo-card-img { width: 100%; height: 160px; object-fit: cover; cursor: pointer; display: block; }
+.photo-card-body { padding: 8px 10px; }
+.photo-card-field { margin-bottom: 6px; }
+.photo-card-field label { display: block; font-size: 0.68rem; font-weight: 600; color: #999; margin-bottom: 1px; }
+.photo-card-field select, .photo-card-field input, .photo-card-field textarea { width: 100%; padding: 4px 6px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.78rem; background: #fafaf8; font-family: inherit; }
+.photo-card-field textarea { resize: vertical; min-height: 40px; }
+.photo-card-footer { display: flex; justify-content: space-between; padding: 0 10px 8px; }
+.photo-card-time { font-size: 0.65rem; color: #ccc; }
+.photo-delete-btn { background: none; border: none; color: #c0392b; cursor: pointer; font-size: 0.72rem; }
+.photo-linked { font-size: 0.62rem; background: #e8f4fd; color: #1a6fa0; padding: 1px 6px; border-radius: 8px; margin-left: 4px; }
+
+.lightbox-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.lightbox-content { max-width: 90vw; max-height: 85vh; position: relative; }
+.lightbox-content img { max-width: 90vw; max-height: 80vh; border-radius: 8px; display: block; }
+.lightbox-info { background: rgba(0,0,0,0.7); color: #fff; padding: 8px 14px; border-radius: 0 0 8px 8px; font-size: 0.8rem; }
+.lightbox-close { position: absolute; top: -36px; right: 0; background: none; border: none; color: #fff; font-size: 2rem; cursor: pointer; }
+.lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.15); border: none; color: #fff; font-size: 2rem; cursor: pointer; padding: 8px 12px; border-radius: 8px; }
+.lightbox-prev { left: -56px; }
+.lightbox-next { right: -56px; }
+
+.saved-toast { position: fixed; bottom: 24px; right: 24px; background: #27ae60; color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 999; }
+
+@media (max-width: 768px) {
+  .survey-item-main { flex-wrap: wrap; }
+  .survey-item-name { min-width: 140px; }
+  .photo-grid { grid-template-columns: 1fr 1fr; }
+  .cat-nav { flex-wrap: nowrap; overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>document.getElementById("shared-styles").textContent = SHARED_CSS;</script>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef, useMemo } = React;
+
+const PHOTO_CATEGORIES = [
+  { key: "overview", label: "全景", color: "#2c3e50" },
+  { key: "wall", label: "外壁", color: "#e67e22" },
+  { key: "crack", label: "クラック", color: "#c0392b" },
+  { key: "tile", label: "タイル", color: "#8e44ad" },
+  { key: "sealing", label: "シーリング", color: "#2980b9" },
+  { key: "balcony", label: "ベランダ", color: "#e84393" },
+  { key: "roof", label: "屋上", color: "#16a085" },
+  { key: "ironwork", label: "鉄部", color: "#7f8c8d" },
+  { key: "eaves", label: "軒天", color: "#d35400" },
+  { key: "other", label: "その他", color: "#95a5a6" },
+];
+const PCAT_MAP = {}; PHOTO_CATEGORIES.forEach(c => { PCAT_MAP[c.key] = c; });
+
+function getPropertyId() { return new URLSearchParams(window.location.search).get("id"); }
+
+function resizeImage(file, maxDim = 1200) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) { if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; } else { w = Math.round(w * maxDim / h); h = maxDim; } }
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL("image/jpeg", 0.7));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleFileInput(files) {
+  const imgs = Array.from(files).filter(f => f.type.startsWith("image/"));
+  const results = [];
+  for (const file of imgs) {
+    const dataUrl = await resizeImage(file);
+    results.push({ id: DB.newId(), dataUrl, category: "other", location: "", note: "", linkedItem: null, timestamp: new Date().toLocaleString("ja-JP") });
+  }
+  return results;
+}
+
+// ===== Survey Item Row (with inline photos) =====
+function SurveyItemRow({ tmpl, data, onChange, photos, onAddPhotos, onDeletePhoto, onLightbox }) {
+  const [expanded, setExpanded] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const fileRef = useRef(null);
+  const hasBreakdown = tmpl.hasBreakdown && data.breakdown;
+
+  const update = (updates) => onChange(tmpl.id, { ...data, ...updates });
+  const updateBreakdown = (idx, qty) => {
+    const bd = data.breakdown.map((b, i) => i === idx ? { ...b, qty } : b);
+    const sum = bd.reduce((s, b) => s + n(b.qty), 0);
+    onChange(tmpl.id, { ...data, breakdown: bd, qty: sum || "" });
+  };
+
+  const itemPhotos = photos.filter(p => p.linkedItem === tmpl.id);
+  const breakdownSum = hasBreakdown ? data.breakdown.reduce((s, b) => s + n(b.qty), 0) : 0;
+
+  const handleAddFiles = async (files) => {
+    const newPhotos = await handleFileInput(files);
+    newPhotos.forEach(p => { p.linkedItem = tmpl.id; });
+    onAddPhotos(newPhotos);
+  };
+
+  return (
+    <div className="survey-item">
+      <div className={`survey-item-main ${!data.enabled ? "disabled" : ""}`}>
+        <input type="checkbox" checked={data.enabled} onChange={() => update({ enabled: !data.enabled })} />
+        <span className="survey-item-name">{tmpl.name}</span>
+        <div className="survey-item-supplement">
+          <input type="text" value={data.supplement || ""} onChange={(e) => update({ supplement: e.target.value })} placeholder="補足" disabled={!data.enabled} />
+        </div>
+        <div className="survey-item-qty">
+          <input type="number" value={data.qty} onChange={(e) => update({ qty: e.target.value })} disabled={!data.enabled || !!tmpl.fixedQty} min="0" step="any" placeholder="0" />
+          <span className="qty-unit">{tmpl.unit}</span>
+        </div>
+        <div className="survey-item-note">
+          <input type="text" value={data.note || ""} onChange={(e) => update({ note: e.target.value })} placeholder="備考" disabled={!data.enabled} />
+        </div>
+        {data.enabled && (
+          <button className={`item-photo-btn ${itemPhotos.length > 0 ? "has-photos" : ""}`} onClick={() => setPhotosOpen(!photosOpen)} title="写真">
+            📷{itemPhotos.length > 0 && <span className="item-photo-count">{itemPhotos.length}</span>}
+          </button>
+        )}
+        {hasBreakdown && data.enabled && (
+          <button className="survey-item-expand" onClick={() => setExpanded(!expanded)}>{expanded ? "内訳▲" : "内訳▼"}</button>
+        )}
+      </div>
+      {/* Inline photos */}
+      {photosOpen && data.enabled && (
+        <div className="item-photos-area fade-in">
+          <div className="item-photos-grid">
+            {itemPhotos.map((photo, idx) => (
+              <div className="item-photo-thumb" key={photo.id} onClick={() => onLightbox(photo.id)}>
+                <img src={photo.dataUrl} />
+                <button className="thumb-delete" onClick={(e) => { e.stopPropagation(); onDeletePhoto(photo.id); }}>✕</button>
+                {photo.note && <div className="thumb-note">{photo.note}</div>}
+              </div>
+            ))}
+            <div className="item-photo-add" onClick={() => fileRef.current?.click()}>
+              ＋
+              <input type="file" ref={fileRef} accept="image/*" multiple onChange={e => { handleAddFiles(e.target.files); e.target.value = ""; }} />
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Breakdown */}
+      {expanded && hasBreakdown && data.enabled && (
+        <div className="survey-breakdown fade-in">
+          {data.breakdown.map((bd, i) => (
+            <div className="breakdown-row" key={i}>
+              <span className="bd-label">{bd.label}</span>
+              <input type="number" value={bd.qty} onChange={(e) => updateBreakdown(i, e.target.value)} min="0" step="any" placeholder="0" />
+              <span className="bd-unit">{tmpl.unit}</span>
+            </div>
+          ))}
+          {data.breakdown.length > 1 && <div className="breakdown-sum">合計: {round2(breakdownSum)} {tmpl.unit}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===== Survey Category Section =====
+function SurveyCategorySection({ cat, surveyItems, onItemChange, photos, onAddPhotos, onDeletePhoto, onLightbox }) {
+  const [open, setOpen] = useState(true);
+  const enabledCount = cat.items.filter(t => surveyItems[t.id]?.enabled).length;
+  const photoCount = cat.items.reduce((s, t) => s + photos.filter(p => p.linkedItem === t.id).length, 0);
+
+  return (
+    <div className="survey-cat" id={`cat-${cat.key}`}>
+      <div className="survey-cat-header" style={{ background: cat.color }} onClick={() => setOpen(!open)}>
+        <span>{cat.label}</span>
+        <span className="cat-stats">{enabledCount}/{cat.items.length}項目{photoCount > 0 ? ` / 📷${photoCount}` : ""}</span>
+        <span className="cat-toggle">{open ? "▲" : "▼"}</span>
+      </div>
+      {open && (
+        <div className="survey-items">
+          {cat.items.map(tmpl => (
+            <SurveyItemRow key={tmpl.id} tmpl={tmpl} data={surveyItems[tmpl.id] || {}} onChange={onItemChange}
+              photos={photos} onAddPhotos={onAddPhotos} onDeletePhoto={onDeletePhoto} onLightbox={onLightbox} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===== Photo Gallery Tab =====
+function PhotoGalleryTab({ photos, setPhotos, onLightbox }) {
+  const [filter, setFilter] = useState("all");
+  const [dragOver, setDragOver] = useState(false);
+  const fileRef = useRef(null);
+
+  const addFiles = useCallback(async (files) => {
+    const newPhotos = await handleFileInput(files);
+    setPhotos(prev => [...prev, ...newPhotos]);
+  }, [setPhotos]);
+
+  const updatePhoto = (id, updates) => setPhotos(prev => prev.map(p => p.id === id ? { ...p, ...updates } : p));
+  const deletePhoto = (id) => { if (confirm("削除しますか？")) setPhotos(prev => prev.filter(p => p.id !== id)); };
+
+  // Build filter options: categories + linked items
+  const linkedItems = useMemo(() => {
+    const map = {};
+    photos.forEach(p => { if (p.linkedItem) map[p.linkedItem] = (map[p.linkedItem] || 0) + 1; });
+    return map;
+  }, [photos]);
+
+  const filtered = filter === "all" ? photos
+    : filter.startsWith("link:") ? photos.filter(p => p.linkedItem === filter.slice(5))
+    : photos.filter(p => p.category === filter);
+
+  // Find item name for linkedItem
+  const getItemName = (itemId) => {
+    for (const cat of SURVEY_CATEGORIES) {
+      const found = cat.items.find(t => t.id === itemId);
+      if (found) return found.name;
+    }
+    return itemId;
+  };
+
+  return (
+    <div className="fade-in">
+      <div className={`photo-drop-zone ${dragOver ? "dragover" : ""}`} onClick={() => fileRef.current?.click()}
+        onDragOver={e => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)}
+        onDrop={e => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}>
+        <div style={{ fontSize: "1.8rem" }}>📷</div>
+        <div style={{ fontSize: "0.85rem" }}>クリックまたはドラッグ&ドロップで写真を追加</div>
+        <div style={{ fontSize: "0.72rem", color: "#bbb", marginTop: 4 }}>複数選択可・自動リサイズ ／ 各項目の📷ボタンからも追加できます</div>
+        <input type="file" ref={fileRef} accept="image/*" multiple onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
+      </div>
+      {photos.length > 0 && (
+        <>
+          <div className="photo-filter-bar">
+            <div className={`photo-filter-btn ${filter === "all" ? "active" : ""}`} onClick={() => setFilter("all")}>すべて ({photos.length})</div>
+            <div className={`photo-filter-btn ${filter === "unlinked" ? "active" : ""}`} onClick={() => setFilter("unlinked")}>
+              未紐づけ ({photos.filter(p => !p.linkedItem).length})
+            </div>
+            {Object.entries(linkedItems).map(([itemId, cnt]) => (
+              <div key={itemId} className={`photo-filter-btn ${filter === "link:" + itemId ? "active" : ""}`} onClick={() => setFilter("link:" + itemId)}>
+                {getItemName(itemId)} ({cnt})
+              </div>
+            ))}
+          </div>
+          <div className="photo-grid">
+            {(filter === "unlinked" ? photos.filter(p => !p.linkedItem) : filtered).map((photo, idx) => (
+              <div className="photo-card" key={photo.id}>
+                <img className="photo-card-img" src={photo.dataUrl} onClick={() => onLightbox(photo.id)} />
+                <div className="photo-card-body">
+                  <div className="photo-card-field"><label>分類</label><select value={photo.category} onChange={e => updatePhoto(photo.id, { category: e.target.value })}>{PHOTO_CATEGORIES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</select></div>
+                  <div className="photo-card-field"><label>撮影場所</label><input type="text" value={photo.location} placeholder="例：北面3階" onChange={e => updatePhoto(photo.id, { location: e.target.value })} /></div>
+                  <div className="photo-card-field"><label>備考</label><textarea value={photo.note} placeholder="状態メモ" onChange={e => updatePhoto(photo.id, { note: e.target.value })} /></div>
+                  {photo.linkedItem && <div style={{fontSize:"0.7rem",color:"#1a6fa0",marginTop:4}}>紐づけ: {getItemName(photo.linkedItem)}</div>}
+                </div>
+                <div className="photo-card-footer"><span className="photo-card-time">{photo.timestamp}</span><button className="photo-delete-btn" onClick={() => deletePhoto(photo.id)}>削除</button></div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ===== Lightbox =====
+function Lightbox({ photos, targetId, onClose }) {
+  const idx = photos.findIndex(p => p.id === targetId);
+  const [current, setCurrent] = useState(idx >= 0 ? idx : 0);
+  const photo = photos[current];
+
+  useEffect(() => {
+    const h = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowLeft" && current > 0) setCurrent(current - 1);
+      if (e.key === "ArrowRight" && current < photos.length - 1) setCurrent(current + 1);
+    };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, [current, photos.length, onClose]);
+
+  if (!photo) return null;
+  return (
+    <div className="lightbox-overlay" onClick={onClose}>
+      <div className="lightbox-content" onClick={e => e.stopPropagation()}>
+        <button className="lightbox-close" onClick={onClose}>&times;</button>
+        {current > 0 && <button className="lightbox-nav lightbox-prev" onClick={() => setCurrent(current - 1)}>&lsaquo;</button>}
+        {current < photos.length - 1 && <button className="lightbox-nav lightbox-next" onClick={() => setCurrent(current + 1)}>&rsaquo;</button>}
+        <img src={photo.dataUrl} />
+        <div className="lightbox-info">
+          <strong>[{PCAT_MAP[photo.category]?.label || photo.category}]</strong>
+          {photo.location && ` ${photo.location}`}
+          {photo.note && <div style={{ marginTop: 3, color: "rgba(255,255,255,0.7)" }}>{photo.note}</div>}
+          <div style={{ marginTop: 3, fontSize: "0.68rem", color: "rgba(255,255,255,0.4)" }}>{current + 1} / {photos.length}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ===== Main App =====
+function App() {
+  const propId = getPropertyId();
+  const [property, setProperty] = useState(null);
+  const [surveyData, setSurveyData] = useState(createEmptySurveyData());
+  const [photos, setPhotos] = useState([]);
+  const [toastVisible, setToastVisible] = useState(false);
+  const [activeTab, setActiveTab] = useState("quantity"); // quantity | photos
+  const [lightboxTarget, setLightboxTarget] = useState(null);
+
+  useEffect(() => {
+    if (propId) {
+      const prop = DB.getProperty(propId);
+      if (prop) {
+        setProperty(prop);
+        if (prop.surveyData) setSurveyData(prop.surveyData);
+        setPhotos(prop.photos || []);
+      }
+    }
+  }, [propId]);
+
+  const basic = surveyData.basic;
+  const setBasic = (key, val) => setSurveyData(prev => ({ ...prev, basic: { ...prev.basic, [key]: val } }));
+  const onItemChange = useCallback((itemId, newData) => {
+    setSurveyData(prev => ({ ...prev, items: { ...prev.items, [itemId]: newData } }));
+  }, []);
+
+  const onAddPhotos = useCallback((newPhotos) => {
+    setPhotos(prev => [...prev, ...newPhotos]);
+  }, []);
+
+  const onDeletePhoto = useCallback((id) => {
+    setPhotos(prev => prev.filter(p => p.id !== id));
+  }, []);
+
+  const save = useCallback((newStatus) => {
+    const prop = property || { id: propId || DB.newId(), createdAt: DB.today() };
+    prop.surveyData = surveyData;
+    prop.survey = surveyToLegacyFlat(surveyData);
+    prop.photos = photos;
+    prop.status = newStatus || prop.status || STATUS.SURVEY_DRAFT;
+    prop.updatedAt = DB.today();
+    try {
+      DB.saveProperty(prop);
+      setProperty(prop);
+      setToastVisible(true);
+      setTimeout(() => setToastVisible(false), 2000);
+    } catch (e) {
+      if (e.name === "QuotaExceededError" || (e.message && e.message.includes("quota"))) {
+        alert("保存容量の上限に達しました。写真の枚数を減らしてください。");
+      } else throw e;
+    }
+  }, [property, surveyData, photos, propId]);
+
+  const saveAndComplete = () => {
+    if (!basic.buildingName) { alert("建物名は必須です。"); return; }
+    save(STATUS.SURVEY_DONE);
+  };
+
+  const loadSample = () => setSurveyData(createSampleSurveyData());
+
+  const totalEnabled = SURVEY_CATEGORIES.reduce((s, cat) => s + cat.items.filter(t => surveyData.items[t.id]?.enabled).length, 0);
+  const totalItems = SURVEY_CATEGORIES.reduce((s, cat) => s + cat.items.length, 0);
+
+  return (
+    <div>
+      <div className="app-header">
+        <h1>現地調査</h1>
+        <div className="app-header-right">
+          <a className="header-btn" href="index.html">← 物件一覧</a>
+          {property && property.status !== STATUS.SURVEY_DRAFT && (
+            <a className="header-btn" href={`estimation.html?id=${property.id}`}>積算へ →</a>
+          )}
+        </div>
+      </div>
+
+      <div className="survey-header-bar">
+        <span className="prop-name">{basic.buildingName || "新規物件"}</span>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span style={{ fontSize: "0.75rem", color: "#999" }}>{totalEnabled}/{totalItems}項目</span>
+          {photos.length > 0 && <span style={{ fontSize: "0.75rem", color: "#999" }}>📷{photos.length}枚</span>}
+          {property && <span className="status-badge" style={{ background: STATUS_COLORS[property.status] || "#999" }}>{property.status}</span>}
+        </div>
+      </div>
+
+      <div className="container fade-in">
+        {/* 建物基本情報 */}
+        <div className="card">
+          <h2>建物基本情報</h2>
+          <div className="form-grid">
+            <div className="form-group"><label>建物名 ※必須</label><input type="text" value={basic.buildingName} onChange={e => setBasic("buildingName", e.target.value)} placeholder="例：せせらぎ B棟" /></div>
+            <div className="form-group"><label>建物所在地</label><input type="text" value={basic.address} onChange={e => setBasic("address", e.target.value)} placeholder="例：福岡県飯塚市潤野942-8" /></div>
+            <div className="form-group"><label>築年数 (年)</label><input type="number" value={basic.buildingAge} onChange={e => setBasic("buildingAge", e.target.value)} /></div>
+            <div className="form-group"><label>チョーキング</label><select value={basic.chalking} onChange={e => setBasic("chalking", e.target.value)}><option>なし</option><option>軽度</option><option>中度</option><option>重度</option></select></div>
+            <div className="form-group"><label>既存塗料</label><select value={basic.existingPaint} onChange={e => setBasic("existingPaint", e.target.value)}><option>アクリル</option><option>ウレタン</option><option>シリコン</option><option>フッ素</option></select></div>
+            <div className="form-group"><label>立地環境</label><select value={basic.environment} onChange={e => setBasic("environment", e.target.value)}><option>一般</option><option>海沿い（塩害）</option><option>工業地帯</option><option>山間部</option></select></div>
+            <div className="form-group"><label>希望耐用年数 (年)</label><input type="number" value={basic.desiredLifespan} onChange={e => setBasic("desiredLifespan", e.target.value)} /></div>
+            <div className="form-group"><label>予算感</label><select value={basic.budgetPref} onChange={e => setBasic("budgetPref", e.target.value)}><option>特に指定なし</option><option>できるだけ安く</option><option>標準</option><option>品質重視</option></select></div>
+          </div>
+        </div>
+
+        {/* Main tabs: 数量 / 写真 */}
+        <div className="main-tabs">
+          <div className={`main-tab ${activeTab === "quantity" ? "active" : ""}`} onClick={() => setActiveTab("quantity")}>
+            数量 <span className="tab-count">{totalEnabled}</span>
+          </div>
+          <div className={`main-tab ${activeTab === "photos" ? "active" : ""}`} onClick={() => setActiveTab("photos")}>
+            写真 <span className="tab-count">{photos.length}</span>
+          </div>
+        </div>
+
+        {activeTab === "quantity" && (
+          <div>
+            {/* Category nav */}
+            <div className="cat-nav">
+              {SURVEY_CATEGORIES.map(cat => {
+                const cnt = cat.items.filter(t => surveyData.items[t.id]?.enabled).length;
+                return (
+                  <a key={cat.key} className="cat-nav-btn" href={`#cat-${cat.key}`} style={{ borderColor: cnt > 0 ? cat.color : undefined, color: cnt > 0 ? cat.color : undefined }}>
+                    {cat.label}<span className="cat-count">{cnt}</span>
+                  </a>
+                );
+              })}
+            </div>
+            {SURVEY_CATEGORIES.map(cat => (
+              <SurveyCategorySection key={cat.key} cat={cat} surveyItems={surveyData.items} onItemChange={onItemChange}
+                photos={photos} onAddPhotos={onAddPhotos} onDeletePhoto={onDeletePhoto} onLightbox={setLightboxTarget} />
+            ))}
+          </div>
+        )}
+
+        {activeTab === "photos" && (
+          <PhotoGalleryTab photos={photos} setPhotos={setPhotos} onLightbox={setLightboxTarget} />
+        )}
+
+        {/* Actions */}
+        <div className="btn-group">
+          <button className="btn btn-sample" onClick={loadSample}>サンプルデータ入力</button>
+          <button className="btn btn-secondary" onClick={() => save(STATUS.SURVEY_DRAFT)}>下書き保存</button>
+          <button className="btn btn-primary" onClick={saveAndComplete}>調査完了として保存</button>
+          <a className="btn btn-outline" href="index.html">物件一覧へ</a>
+        </div>
+      </div>
+      <div className="app-footer">※ 現地調査アプリ（デモ）。データはブラウザ内に保存されます。</div>
+      {toastVisible && <div className="saved-toast fade-in">保存しました</div>}
+      {lightboxTarget && <Lightbox photos={photos} targetId={lightboxTarget} onClose={() => setLightboxTarget(null)} />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

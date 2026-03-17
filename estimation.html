@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>積算 - 外壁改修工事</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="shared.js"></script>
+<style id="shared-styles"></style>
+<style>
+.prop-selector { background: #fff; border-bottom: 1px solid #e0e0da; padding: 10px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.prop-selector select { padding: 6px 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 0.88rem; min-width: 250px; }
+.prop-selector .link-survey { font-size: 0.78rem; color: #2980b9; text-decoration: underline; }
+
+/* Two-column layout */
+.est-layout { display: flex; gap: 0; min-height: calc(100vh - 120px); }
+.est-sidebar { width: 280px; flex-shrink: 0; background: #fff; border-right: 1px solid #e0e0da; overflow-y: auto; position: sticky; top: 0; height: calc(100vh - 110px); }
+.est-main { flex: 1; min-width: 0; padding: 16px 20px; }
+
+/* Sidebar */
+.sb-section { padding: 12px 14px; border-bottom: 1px solid #f0f0ea; }
+.sb-section:last-child { border-bottom: none; }
+.sb-title { font-size: 0.72rem; font-weight: 700; color: #999; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.sb-building { font-size: 1rem; font-weight: 700; color: #2c3e50; margin-bottom: 2px; }
+.sb-address { font-size: 0.75rem; color: #999; }
+.sb-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.sb-info-item { font-size: 0.73rem; display: flex; justify-content: space-between; padding: 2px 0; }
+.sb-info-item .sbl { color: #aaa; }
+.sb-info-item .sbv { font-weight: 600; color: #2c3e50; }
+.sb-cat-label { font-size: 0.7rem; font-weight: 700; margin: 8px 0 4px; padding-left: 8px; border-left: 3px solid; }
+.sb-cat-items { font-size: 0.72rem; }
+.sb-cat-item { display: flex; justify-content: space-between; padding: 1px 0; color: #555; }
+.sb-cat-item .sbq { font-weight: 600; color: #2c3e50; font-family: "Consolas",monospace; }
+.sb-link { display: block; text-align: center; padding: 8px; font-size: 0.75rem; color: #2980b9; text-decoration: underline; }
+
+/* Top tabs */
+.tab-bar { display: flex; gap: 0; border-bottom: 2px solid #ddd; margin-bottom: 16px; }
+.tab-item { padding: 10px 20px; cursor: pointer; font-size: 0.88rem; font-weight: 600; color: #999; border-bottom: 3px solid transparent; transition: all 0.2s; margin-bottom: -2px; }
+.tab-item.active { color: #2c3e50; border-bottom-color: #e67e22; }
+.tab-item:hover:not(.active) { color: #666; }
+
+/* Category sub-tabs */
+.cat-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 14px; }
+.cat-tab { padding: 5px 14px; border-radius: 16px; font-size: 0.75rem; font-weight: 600; cursor: pointer; border: 1px solid #ddd; background: #fff; color: #888; transition: all 0.2s; display: flex; align-items: center; gap: 5px; }
+.cat-tab:hover { border-color: #999; }
+.cat-tab.active { color: #fff; border-color: transparent; }
+.cat-tab .ct-amt { font-size: 0.65rem; opacity: 0.85; }
+
+/* Table */
+.est-table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid #d8d8d2; }
+.est-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.est-table th { background: #2c3e50; color: #fff; padding: 9px 7px; text-align: left; white-space: nowrap; font-weight: 600; font-size: 0.76rem; position: sticky; top: 0; z-index: 2; }
+.est-table td { padding: 6px 7px; border-bottom: 1px solid #eae8e2; vertical-align: middle; }
+.est-table tbody tr:hover:not(.basis-row) { background: rgba(230,126,34,0.04); }
+.est-table tr.disabled td { opacity: 0.35; }
+.est-table input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: #27ae60; }
+.est-table input[type="number"], .est-table input[type="text"] { width: 100%; padding: 3px 5px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.8rem; background: #fafaf8; }
+.est-table select { padding: 4px 5px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.8rem; background: #fafaf8; max-width: 200px; }
+.row-temporary { border-left: 3px solid #95a5a6; } .row-waterproof { border-left: 3px solid #e84393; }
+.row-paint { border-left: 3px solid #e67e22; } .row-paint_iron { border-left: 3px solid #7f8c8d; }
+.row-paint_acc { border-left: 3px solid #d35400; } .row-sealing { border-left: 3px solid #2980b9; }
+.row-base_repair { border-left: 3px solid #8e44ad; } .row-hardware { border-left: 3px solid #16a085; }
+.row-repair { border-left: 3px solid #c0392b; } .row-other { border-left: 3px solid #7f8c8d; }
+
+.badge { display: inline-block; font-size: 0.6rem; padding: 1px 6px; border-radius: 10px; font-weight: 700; margin-left: 3px; vertical-align: middle; }
+.badge-recommend { background: #27ae60; color: #fff; }
+.badge-caution { background: #f39c12; color: #fff; }
+.badge-adjusted { background: #e67e22; color: #fff; }
+
+.basis-toggle { background: none; border: 1px solid #ccc; border-radius: 4px; font-size: 0.65rem; padding: 1px 6px; cursor: pointer; color: #888; margin-left: 4px; }
+.basis-toggle.open { background: #2c3e50; color: #fff; border-color: #2c3e50; }
+.basis-row td { padding: 0 7px 7px !important; border-bottom: 2px solid #d0d0ca !important; background: #fafaf8; }
+.basis-inner { background: #fff; border-radius: 6px; padding: 10px 12px; border: 1px solid #e0e0da; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.basis-field label { font-size: 0.65rem; font-weight: 700; color: #2980b9; display: block; }
+.basis-field input[type="number"] { width: 75px; padding: 3px 5px; border: 1.5px solid #b3d9f2; border-radius: 4px; font-size: 0.8rem; background: #f0f8ff; text-align: right; }
+.basis-field input.adjusted { border-color: #e67e22 !important; background: #fff8f0 !important; }
+.basis-field .field-unit { font-size: 0.65rem; color: #999; }
+.basis-field-meta { font-size: 0.62rem; color: #e67e22; }
+.basis-field-reset { background: none; border: none; color: #2980b9; cursor: pointer; font-size: 0.62rem; text-decoration: underline; padding: 0; margin-left: 4px; }
+.basis-op { font-weight: 700; color: #aaa; font-size: 1rem; margin-top: 14px; }
+.basis-result { font-family: "Consolas",monospace; background: #e8f4fd; border-radius: 4px; padding: 4px 10px; font-weight: 700; color: #1a5276; font-size: 0.85rem; border: 1px solid #b3d9f2; margin-top: 14px; }
+.basis-note { font-size: 0.68rem; color: #aaa; width: 100%; margin-top: 4px; }
+
+/* Totals bar (sticky bottom) */
+.totals-bar { background: linear-gradient(135deg, #1a2a3a 0%, #2c3e50 100%); color: #fff; border-radius: 10px; padding: 16px 20px; margin-top: 16px; }
+.totals-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+.totals-row .tl { font-size: 0.82rem; color: rgba(255,255,255,0.7); }
+.totals-row .tv { font-size: 1rem; font-weight: 700; color: #e67e22; }
+.totals-row input[type="number"] { width: 50px; padding: 3px; border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; background: rgba(255,255,255,0.08); color: #fff; font-size: 0.88rem; text-align: right; }
+.totals-row.grand .tv { font-size: 1.4rem; color: #f1c40f; }
+.cost-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(255,255,255,0.1); margin: 8px 0; }
+.cost-bar-seg { height: 100%; font-size: 0.5rem; color: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+
+/* Quote */
+.quote-page { background: #fff; padding: 48px; max-width: 900px; margin: 0 auto; border: 1px solid #ddd; }
+.quote-header { text-align: center; margin-bottom: 36px; }
+.quote-header h2 { font-size: 1.6rem; border-bottom: 3px double #333; display: inline-block; padding: 0 20px 6px; letter-spacing: 8px; }
+.quote-grand-total { text-align: center; margin: 20px 0 32px; padding: 16px; border: 2px solid #333; }
+.quote-grand-total .qt-label { font-size: 0.9rem; color: #666; }
+.quote-grand-total .qt-amount { font-size: 1.8rem; font-weight: 700; color: #c0392b; margin-top: 4px; }
+.quote-meta { display: flex; justify-content: space-between; margin-bottom: 28px; font-size: 0.88rem; }
+.quote-table { width: 100%; border-collapse: collapse; margin-bottom: 28px; font-size: 0.82rem; }
+.quote-table th, .quote-table td { border: 1px solid #aaa; padding: 6px 8px; }
+.quote-table th { background: #f0f0ec; font-weight: 700; font-size: 0.76rem; }
+.quote-table td.num { text-align: right; font-family: "Consolas",monospace; }
+.quote-total-section { max-width: 400px; margin-left: auto; }
+.quote-total-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 0.92rem; }
+.quote-total-row.grand { font-size: 1.15rem; font-weight: 700; border-top: 2px solid #333; padding-top: 10px; margin-top: 10px; }
+.quote-note { margin-top: 32px; font-size: 0.78rem; color: #999; border-top: 1px solid #ddd; padding-top: 12px; }
+
+.saved-toast { position: fixed; bottom: 24px; right: 24px; background: #27ae60; color: #fff; padding: 10px 20px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 999; }
+
+@media print { .app-header,.app-footer,.prop-selector,.tab-bar,.btn-group,.no-print,.est-sidebar,.cat-tabs { display:none!important; } .est-layout{display:block;} .quote-page{border:none;padding:24px;} body{background:#fff;} }
+@media (max-width: 900px) { .est-layout{flex-direction:column;} .est-sidebar{width:100%;height:auto;position:static;border-right:none;border-bottom:1px solid #e0e0da;} }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+document.getElementById("shared-styles").textContent = SHARED_CSS;
+window.onerror = function(msg,url,line,col,err){ document.getElementById("root").innerHTML='<div style="padding:40px;color:red;font-family:monospace"><h2>Error</h2><pre>'+msg+'\nLine:'+line+'\n'+(err?.stack||'')+'</pre></div>'; };
+</script>
+<script type="text/babel">
+const { useState, useEffect, useMemo, useCallback } = React;
+
+function getPropertyId() { return new URLSearchParams(window.location.search).get("id"); }
+
+function BasisPanel({ item, onUpdateField, onResetField }) {
+  const layout = getBasisLayout(item.calcType);
+  const fieldMap = {}; item.basisFields.forEach(f => { fieldMap[f.key] = f; });
+  return (
+    <div className="basis-inner fade-in">
+      {layout.map((part, i) => {
+        if (part.type === "field") {
+          const f = fieldMap[part.key]; if (!f) return null; const isAdj = f.value !== f.original;
+          return (<div className="basis-field" key={i}><label>{f.label}</label><div style={{display:"flex",alignItems:"center",gap:3}}><input type="number" className={isAdj?"adjusted":""} value={f.value} onChange={e=>onUpdateField(item.id,f.key,e.target.value===""?0:parseFloat(e.target.value))} min="0" step="any"/><span className="field-unit">{f.unit}</span></div>{isAdj&&<div className="basis-field-meta">元:{f.original}<button className="basis-field-reset" onClick={()=>onResetField(item.id,f.key)}>戻す</button></div>}</div>);
+        }
+        if (part.type==="op") return <span className="basis-op" key={i}>{part.text}</span>;
+        if (part.type==="("||part.type===")") return <span className="basis-op" key={i}>{part.type==="("?"(":")"}</span>;
+        return null;
+      })}
+      <span className="basis-op">=</span>
+      <span className="basis-result">{round2(getItemQty(item))} {item.unit}</span>
+      {item.basisNote && <div className="basis-note">{item.basisNote}</div>}
+    </div>
+  );
+}
+
+// ===== Sidebar =====
+function Sidebar({ property, surveyBasic, buildingName }) {
+  const summaryCats = useMemo(() => {
+    if (!property?.surveyData?.items) return [];
+    const sd = property.surveyData.items;
+    const groups = [];
+    SURVEY_CATEGORIES.forEach(cat => {
+      const en = cat.items.filter(t => sd[t.id]?.enabled && n(sd[t.id]?.qty) > 0);
+      if (!en.length) return;
+      groups.push({ label: cat.label, color: cat.color, items: en.map(t => { const d = sd[t.id]; const sup = d.supplement ? `(${d.supplement})` : ""; return { name: t.name + sup, qty: n(d.qty), unit: t.unit }; }) });
+    });
+    return groups;
+  }, [property]);
+
+  return (
+    <div className="est-sidebar">
+      <div className="sb-section">
+        <div className="sb-building">{buildingName}</div>
+        {surveyBasic.address && <div className="sb-address">{surveyBasic.address}</div>}
+      </div>
+      <div className="sb-section">
+        <div className="sb-title">建物情報</div>
+        <div className="sb-info-grid">
+          {surveyBasic.buildingAge && <div className="sb-info-item"><span className="sbl">築年数</span><span className="sbv">{surveyBasic.buildingAge}年</span></div>}
+          {surveyBasic.chalking && surveyBasic.chalking !== "なし" && <div className="sb-info-item"><span className="sbl">チョーキング</span><span className="sbv">{surveyBasic.chalking}</span></div>}
+          {surveyBasic.existingPaint && <div className="sb-info-item"><span className="sbl">既存塗料</span><span className="sbv">{surveyBasic.existingPaint}</span></div>}
+          {surveyBasic.environment && <div className="sb-info-item"><span className="sbl">立地</span><span className="sbv">{surveyBasic.environment}</span></div>}
+          {surveyBasic.desiredLifespan && <div className="sb-info-item"><span className="sbl">希望耐用</span><span className="sbv">{surveyBasic.desiredLifespan}年</span></div>}
+          {surveyBasic.budgetPref && surveyBasic.budgetPref !== "特に指定なし" && <div className="sb-info-item"><span className="sbl">予算感</span><span className="sbv">{surveyBasic.budgetPref}</span></div>}
+        </div>
+      </div>
+      {summaryCats.map(grp => (
+        <div className="sb-section" key={grp.label} style={{padding:"8px 14px"}}>
+          <div className="sb-cat-label" style={{borderColor: grp.color, color: grp.color}}>{grp.label}</div>
+          <div className="sb-cat-items">
+            {grp.items.map(it => (
+              <div className="sb-cat-item" key={it.name}><span>{it.name}</span><span className="sbq">{round2(it.qty)} {it.unit}</span></div>
+            ))}
+          </div>
+        </div>
+      ))}
+      {property && <a className="sb-link" href={`survey.html?id=${property.id}`}>調査データを編集 →</a>}
+    </div>
+  );
+}
+
+// ===== Main App =====
+function App() {
+  const [propId, setPropId] = useState(getPropertyId());
+  const [properties, setProperties] = useState([]);
+  const [property, setProperty] = useState(null);
+  const [items, setItems] = useState([]);
+  const [overheadRate, setOverheadRate] = useState(10);
+  const [profitRate, setProfitRate] = useState(15);
+  const [tab, setTab] = useState("estimation");
+  const [activeCat, setActiveCat] = useState("all");
+  const [expandedBasis, setExpandedBasis] = useState({});
+  const [toastVisible, setToastVisible] = useState(false);
+
+  useEffect(() => { setProperties(DB.getProperties().filter(p => p.status !== STATUS.SURVEY_DRAFT)); }, []);
+
+  useEffect(() => {
+    if (!propId) return;
+    const prop = DB.getProperty(propId);
+    if (!prop) return;
+    setProperty(prop);
+    const existing = DB.getEstimation(propId);
+    if (existing && existing.items?.[0]?.surveyItemId) {
+      setItems(existing.items); setOverheadRate(existing.overheadRate||10); setProfitRate(existing.profitRate||15);
+    } else {
+      if (existing) DB.deleteEstimation(propId);
+      setItems(buildWorkItems(prop.survey, prop.surveyData));
+    }
+    if (prop.status === STATUS.SURVEY_DONE) { prop.status = STATUS.ESTIMATING; prop.updatedAt = DB.today(); DB.saveProperty(prop); }
+  }, [propId]);
+
+  const selectProperty = (id) => { setPropId(id); window.history.replaceState(null,"",`estimation.html?id=${id}`); setTab("estimation"); setActiveCat("all"); };
+
+  const survey = property?.survey || {};
+  const surveyBasic = property?.surveyData?.basic || survey;
+  const buildingName = surveyBasic.buildingName || survey.buildingName || "";
+
+  const getPrice = (item) => { const sp = item.prices[item.selectedSpec]||0; return item.customPrice != null ? item.customPrice : sp; };
+
+  const saveEstimation = useCallback((showToast=true) => {
+    if (!propId) return;
+    const dc = items.reduce((s,i) => i.enabled ? s + getItemQty(i)*getPrice(i) : s, 0);
+    const oh = dc*n(overheadRate)/100; const cc = dc+oh;
+    const ea = n(profitRate)>=100?cc:cc/(1-n(profitRate)/100);
+    DB.saveEstimation({propertyId:propId,items,overheadRate,profitRate,estimateAmount:ea,updatedAt:DB.today()});
+    if(showToast){setToastVisible(true);setTimeout(()=>setToastVisible(false),2000);}
+  },[propId,items,overheadRate,profitRate]);
+
+  useEffect(()=>{if(propId&&items.length>0)saveEstimation(false);},[items,overheadRate,profitRate]);
+
+  const markEstimated=()=>{saveEstimation(false);if(property){property.status=STATUS.ESTIMATED;property.updatedAt=DB.today();DB.saveProperty(property);setProperty({...property});}setToastVisible(true);setTimeout(()=>setToastVisible(false),2000);};
+
+  const updateItem = useCallback((id, updates) => { setItems(prev => prev.map(item => item.id===id?{...item,...updates}:item)); }, []);
+  const updateBasisField = useCallback((itemId,fieldKey,newValue) => { setItems(prev => prev.map(item => item.id!==itemId?item:{...item,basisFields:item.basisFields.map(f=>f.key===fieldKey?{...f,value:newValue}:f)})); }, []);
+  const resetBasisField = useCallback((itemId,fieldKey) => { setItems(prev => prev.map(item => item.id!==itemId?item:{...item,basisFields:item.basisFields.map(f=>f.key===fieldKey?{...f,value:f.original}:f)})); }, []);
+  const handleToggle = useCallback((item) => { updateItem(item.id, {enabled:!item.enabled}); }, [updateItem]);
+  const toggleBasis = (id) => setExpandedBasis(prev=>({...prev,[id]:!prev[id]}));
+
+  // Categories present in items
+  const itemCats = useMemo(() => {
+    const cats = []; const seen = {};
+    items.forEach(i => { if (!seen[i.category]) { seen[i.category]=true; cats.push(i.category); } });
+    return cats;
+  }, [items]);
+
+  const catTotals = useMemo(() => {
+    const t = {}; items.forEach(i => { if(i.enabled){const p=getPrice(i); t[i.category]=(t[i.category]||0)+getItemQty(i)*p;} }); return t;
+  }, [items]);
+  const directCost = useMemo(() => Object.values(catTotals).reduce((a,b)=>a+b,0), [catTotals]);
+  const overhead = directCost*n(overheadRate)/100;
+  const constructionCost = directCost+overhead;
+  const estimateAmount = n(profitRate)>=100?constructionCost:constructionCost/(1-n(profitRate)/100);
+  const tax = estimateAmount*0.10;
+  const totalWithTax = estimateAmount+tax;
+
+  const filteredItems = activeCat==="all" ? items : items.filter(i=>i.category===activeCat);
+
+  // No property
+  if (!propId || !property) {
+    return (
+      <div>
+        <div className="app-header"><h1>積算</h1><div className="app-header-right"><a className="header-btn" href="index.html">← 物件一覧</a></div></div>
+        <div className="container fade-in">
+          <div className="card" style={{textAlign:"center",padding:"60px 20px"}}>
+            <h2 style={{borderBottom:"none",justifyContent:"center"}}>物件を選択してください</h2>
+            {properties.length===0 ? <div><p style={{color:"#c0392b",fontSize:"0.85rem"}}>調査完了済みの物件がありません。</p><div className="btn-group" style={{justifyContent:"center"}}><a className="btn btn-primary" href="survey.html">現地調査へ</a></div></div>
+            : <select style={{padding:"8px 12px",fontSize:"1rem",borderRadius:6,border:"1px solid #ccc",minWidth:300}} onChange={e=>{if(e.target.value)selectProperty(e.target.value);}}>
+                <option value="">-- 物件を選択 --</option>
+                {properties.map(p=><option key={p.id} value={p.id}>{(p.surveyData?.basic?.buildingName||p.survey?.buildingName||"名称未入力")} ({p.status})</option>)}
+              </select>
+            }
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Quote tab
+  const renderQuote = () => {
+    const activeItems = items.filter(i=>i.enabled);
+    let lastCat=null; const rows=[]; let num=1;
+    activeItems.forEach(item=>{if(item.category!==lastCat){rows.push({type:"catHeader",category:item.category});lastCat=item.category;} rows.push({type:"item",item,num:num++});});
+    return (
+      <div className="fade-in" style={{maxWidth:900,margin:"0 auto"}}>
+        <div className="btn-group no-print" style={{marginBottom:18}}>
+          <button className="btn btn-primary" onClick={()=>window.print()}>印刷 / PDF</button>
+          <button className="btn btn-secondary" onClick={markEstimated}>積算完了にする</button>
+        </div>
+        <div className="quote-page">
+          <div className="quote-header"><h2>御 見 積 書</h2></div>
+          <div className="quote-meta"><div><p style={{fontSize:"1.1rem"}}><strong>{buildingName}</strong> 様</p><p style={{color:"#666"}}>外壁改修工事 一式</p></div><div style={{textAlign:"right"}}><p>見積日：{DB.todayJP()}</p></div></div>
+          <div className="quote-grand-total"><div className="qt-label">御見積金額（税込）</div><div className="qt-amount">{fmtYen(totalWithTax)}</div></div>
+          <table className="quote-table">
+            <thead><tr><th style={{width:28}}>No.</th><th>工種</th><th>仕様</th><th style={{width:65,textAlign:"right"}}>数量</th><th style={{width:32}}>単位</th><th style={{width:70,textAlign:"right"}}>単価</th><th style={{width:95,textAlign:"right"}}>金額</th></tr></thead>
+            <tbody>{rows.map((row,ri)=>{
+              if(row.type==="catHeader") return <tr key={`qc-${row.category}`}><td colSpan={7} style={{background:"#f0f0ec",fontWeight:700,fontSize:"0.78rem",color:"#555"}}>【{(CATEGORY_INFO[row.category]||{label:row.category}).label}】</td></tr>;
+              const{item,num:rn}=row;const qty=getItemQty(item);const price=getPrice(item);
+              return <tr key={item.id}><td style={{textAlign:"center"}}>{rn}</td><td>{item.name}</td><td>{item.selectedSpec}</td><td className="num">{round2(qty)}</td><td>{item.unit}</td><td className="num">{fmt(price)}</td><td className="num">{fmtYen(qty*price)}</td></tr>;
+            })}</tbody>
+          </table>
+          <div className="quote-total-section">
+            <div className="quote-total-row"><span>直接工事費</span><span>{fmtYen(directCost)}</span></div>
+            <div className="quote-total-row"><span>諸経費（{overheadRate}%）</span><span>{fmtYen(overhead)}</span></div>
+            <div className="quote-total-row" style={{fontWeight:600}}><span>工事金額（税抜）</span><span>{fmtYen(estimateAmount)}</span></div>
+            <div className="quote-total-row"><span>消費税（10%）</span><span>{fmtYen(tax)}</span></div>
+            <div className="quote-total-row grand"><span>合計金額（税込）</span><span>{fmtYen(totalWithTax)}</span></div>
+          </div>
+          <div className="quote-note">※ 上記金額は概算見積りです。正式な見積りは現地の最終確認後に提出いたします。</div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      <div className="app-header">
+        <h1>積算</h1>
+        <div className="app-header-right">
+          <a className="header-btn" href="index.html">← 物件一覧</a>
+          <a className="header-btn" href={`survey.html?id=${propId}`}>調査データ</a>
+          <button className="header-btn" onClick={()=>saveEstimation()}>保存</button>
+        </div>
+      </div>
+
+      <div className="prop-selector no-print">
+        <span style={{fontSize:"0.82rem",color:"#999"}}>物件:</span>
+        <select value={propId} onChange={e=>selectProperty(e.target.value)}>
+          {properties.map(p=><option key={p.id} value={p.id}>{(p.surveyData?.basic?.buildingName||p.survey?.buildingName||"名称未入力")}</option>)}
+        </select>
+        <span className="status-badge" style={{background:STATUS_COLORS[property.status]||"#999"}}>{property.status}</span>
+      </div>
+
+      <div className="est-layout">
+        {/* Left sidebar - survey data */}
+        <Sidebar property={property} surveyBasic={surveyBasic} buildingName={buildingName} />
+
+        {/* Main area */}
+        <div className="est-main">
+          <div className="tab-bar no-print">
+            <div className={`tab-item ${tab==="estimation"?"active":""}`} onClick={()=>setTab("estimation")}>積算テーブル</div>
+            <div className={`tab-item ${tab==="quote"?"active":""}`} onClick={()=>setTab("quote")}>見積書プレビュー</div>
+          </div>
+
+          {tab === "estimation" ? (
+            <div className="fade-in">
+              {/* Category tabs */}
+              <div className="cat-tabs no-print">
+                <div className={`cat-tab ${activeCat==="all"?"active":""}`} style={activeCat==="all"?{background:"#2c3e50"}:{}} onClick={()=>setActiveCat("all")}>
+                  すべて <span className="ct-amt">{fmtYen(directCost)}</span>
+                </div>
+                {itemCats.map(cat=>{
+                  const info=CATEGORY_INFO[cat]||{label:cat,color:"#999"};const amt=catTotals[cat]||0;
+                  return <div key={cat} className={`cat-tab ${activeCat===cat?"active":""}`} style={activeCat===cat?{background:info.color}:{}} onClick={()=>setActiveCat(cat)}>
+                    <span className="category-dot" style={{background:info.color,width:8,height:8}}></span>{info.label} <span className="ct-amt">{fmtYen(amt)}</span>
+                  </div>;
+                })}
+              </div>
+
+              {/* Table */}
+              <div className="est-table-wrap">
+                <table className="est-table">
+                  <thead><tr>
+                    <th style={{width:32}}>実施</th><th>工種</th><th>仕様</th>
+                    <th style={{width:70,textAlign:"right"}}>数量</th><th style={{width:32}}>単位</th>
+                    <th style={{width:75,textAlign:"right"}}>単価</th><th style={{width:95,textAlign:"right"}}>金額</th>
+                    <th style={{width:100}}>メモ</th>
+                  </tr></thead>
+                  <tbody>
+                    {filteredItems.map(item => {
+                      const qty=getItemQty(item); const specPrice=item.prices[item.selectedSpec]||0; const price=getPrice(item); const amount=qty*price;
+                      const isRec=item.recommended&&item.selectedSpec===item.recommended;
+                      const isDiff=item.recommended&&item.selectedSpec!==item.recommended;
+                      const bOpen=expandedBasis[item.id]; const hasAdj=item.basisFields.some(f=>f.value!==f.original);
+                      const isPriceCustom=item.customPrice!=null&&item.customPrice!==specPrice;
+                      return (
+                        <React.Fragment key={item.id}>
+                          <tr className={`${CATEGORY_CLASS[item.category]||""} ${!item.enabled?"disabled":""}`}>
+                            <td><input type="checkbox" checked={item.enabled} onChange={()=>handleToggle(item)}/></td>
+                            <td style={{fontWeight:600,fontSize:"0.8rem"}}>
+                              {item.name}
+                              <button className={`basis-toggle ${bOpen?"open":""}`} onClick={()=>toggleBasis(item.id)}>{bOpen?"▲":"▼"}</button>
+                              {hasAdj&&<span className="badge badge-adjusted">調整</span>}
+                            </td>
+                            <td>
+                              <select value={item.selectedSpec} onChange={e=>updateItem(item.id,{selectedSpec:e.target.value,customPrice:null})} disabled={!item.enabled}>
+                                {item.specs.map(s=><option key={s} value={s}>{s}</option>)}
+                              </select>
+                              {item.enabled&&isRec&&<span className="badge badge-recommend">推奨</span>}
+                              {item.enabled&&isDiff&&<span className="badge badge-caution">⚠</span>}
+                            </td>
+                            <td style={{textAlign:"right",fontFamily:"'Consolas',monospace",fontWeight:500}}>{round2(qty)}</td>
+                            <td style={{color:"#999",fontSize:"0.72rem"}}>{item.unit}</td>
+                            <td style={{textAlign:"right"}}>
+                              <input type="number" value={price} onChange={e=>{const v=e.target.value===""?null:parseFloat(e.target.value);updateItem(item.id,{customPrice:v});}} disabled={!item.enabled} min="0" step="1" style={{width:70,textAlign:"right",border:isPriceCustom?"1.5px solid #e67e22":"1px solid #ddd",background:isPriceCustom?"#fff8f0":"#fafaf8",padding:"3px 5px",borderRadius:4,fontSize:"0.8rem",fontFamily:"'Consolas',monospace"}}/>
+                              {isPriceCustom&&<div style={{fontSize:"0.58rem",color:"#e67e22",textAlign:"right"}}><span style={{textDecoration:"line-through"}}>{fmt(specPrice)}</span> <button style={{background:"none",border:"none",color:"#2980b9",cursor:"pointer",fontSize:"0.58rem",textDecoration:"underline",padding:0}} onClick={()=>updateItem(item.id,{customPrice:null})}>戻す</button></div>}
+                            </td>
+                            <td style={{textAlign:"right",fontWeight:700,fontFamily:"'Consolas',monospace"}}>{item.enabled?fmtYen(amount):"-"}</td>
+                            <td><input type="text" value={item.memo} onChange={e=>updateItem(item.id,{memo:e.target.value})} disabled={!item.enabled} placeholder="備考"/></td>
+                          </tr>
+                          {bOpen&&<tr className="basis-row"><td colSpan={8}><BasisPanel item={item} onUpdateField={updateBasisField} onResetField={resetBasisField}/></td></tr>}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Totals */}
+              <div className="totals-bar">
+                <div className="cost-bar">{itemCats.map(cat=>{const pct=directCost>0?((catTotals[cat]||0)/directCost*100):0;if(pct<1)return null;const info=CATEGORY_INFO[cat]||{color:"#999",label:cat};return<div key={cat} className="cost-bar-seg" style={{width:pct+"%",background:info.color}}>{pct>=8?info.label:""}</div>;})}</div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 30px"}}>
+                  <div>
+                    <div className="totals-row"><span className="tl">直接工事費</span><span className="tv">{fmtYen(directCost)}</span></div>
+                    <div className="totals-row"><span className="tl">諸経費 <input type="number" value={overheadRate} onChange={e=>setOverheadRate(e.target.value)} min="0" max="100" step="1"/>%</span><span className="tv">{fmtYen(overhead)}</span></div>
+                  </div>
+                  <div>
+                    <div className="totals-row"><span className="tl">利益率 <input type="number" value={profitRate} onChange={e=>setProfitRate(e.target.value)} min="0" max="99" step="1"/>%</span><span className="tv">{fmtYen(constructionCost)}</span></div>
+                    <div className="totals-row grand"><span className="tl" style={{color:"#fff"}}>見積金額</span><span className="tv">{fmtYen(estimateAmount)}</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="btn-group no-print" style={{marginTop:14}}>
+                <button className="btn btn-primary" onClick={()=>saveEstimation()}>保存</button>
+                <button className="btn btn-secondary" onClick={()=>setTab("quote")}>見積書プレビュー →</button>
+                <button className="btn btn-secondary" onClick={markEstimated}>積算完了にする</button>
+              </div>
+            </div>
+          ) : renderQuote()}
+        </div>
+      </div>
+      <div className="app-footer">※ 積算アプリ（デモ）</div>
+      {toastVisible&&<div className="saved-toast fade-in">保存しました</div>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>物件管理 - 外壁改修工事</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="shared.js"></script>
+<style id="shared-styles"></style>
+<style>
+.dashboard-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.stat-card { background: #fff; border-radius: 10px; padding: 16px; text-align: center; border: 1px solid #e8e8e2; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+.stat-card .stat-num { font-size: 2rem; font-weight: 700; color: #2c3e50; }
+.stat-card .stat-label { font-size: 0.75rem; color: #999; margin-top: 2px; }
+.prop-list { display: flex; flex-direction: column; gap: 10px; }
+.prop-card { background: #fff; border-radius: 10px; padding: 16px 20px; border: 1px solid #e8e8e2; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; gap: 16px; transition: box-shadow 0.2s; }
+.prop-card:hover { box-shadow: 0 3px 12px rgba(0,0,0,0.1); }
+.prop-card .prop-info { flex: 1; }
+.prop-card .prop-name { font-size: 1rem; font-weight: 700; color: #2c3e50; }
+.prop-card .prop-meta { font-size: 0.78rem; color: #999; margin-top: 2px; display: flex; gap: 16px; flex-wrap: wrap; }
+.prop-card .prop-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.empty-state { text-align: center; padding: 60px 20px; color: #999; }
+.empty-state .empty-icon { font-size: 3rem; margin-bottom: 12px; }
+.empty-state p { font-size: 0.9rem; margin-bottom: 16px; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>document.getElementById("shared-styles").textContent = SHARED_CSS;</script>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+function App() {
+  const [properties, setProperties] = useState([]);
+  const [estimations, setEstimations] = useState([]);
+
+  const reload = useCallback(() => {
+    setProperties(DB.getProperties());
+    setEstimations(DB.getEstimations());
+  }, []);
+
+  useEffect(() => { reload(); }, [reload]);
+
+  const addSample = () => {
+    const sd = createSampleSurveyData();
+    const prop = {
+      id: DB.newId(),
+      surveyData: sd,
+      survey: surveyToLegacyFlat(sd),
+      status: STATUS.SURVEY_DONE,
+      createdAt: DB.today(),
+      updatedAt: DB.today(),
+    };
+    DB.saveProperty(prop);
+    reload();
+  };
+
+  const addNew = () => {
+    const id = DB.newId();
+    const prop = {
+      id,
+      surveyData: createEmptySurveyData(),
+      survey: surveyToLegacyFlat(createEmptySurveyData()),
+      status: STATUS.SURVEY_DRAFT,
+      createdAt: DB.today(),
+      updatedAt: DB.today(),
+    };
+    DB.saveProperty(prop);
+    window.location.href = `survey.html?id=${id}`;
+  };
+
+  const deleteProperty = (id, name) => {
+    if (!confirm(`「${name || "この物件"}」を削除しますか？\n関連する積算データも削除されます。`)) return;
+    DB.deleteProperty(id);
+    reload();
+  };
+
+  const getEstimation = (propId) => estimations.find(e => e.propertyId === propId);
+
+  // Stats
+  const statCounts = {};
+  Object.values(STATUS).forEach(s => { statCounts[s] = 0; });
+  properties.forEach(p => { statCounts[p.status] = (statCounts[p.status] || 0) + 1; });
+
+  return (
+    <div>
+      <div className="app-header">
+        <h1>外壁改修工事 管理システム（デモ）</h1>
+        <div className="app-header-right">
+          <a className="header-btn" href="survey.html">現地調査アプリ</a>
+          <a className="header-btn" href="estimation.html">積算アプリ</a>
+        </div>
+      </div>
+      <div className="container fade-in">
+        {/* Stats */}
+        <div className="dashboard-stats">
+          <div className="stat-card">
+            <div className="stat-num">{properties.length}</div>
+            <div className="stat-label">全物件</div>
+          </div>
+          {Object.entries(STATUS).map(([key, label]) => (
+            <div className="stat-card" key={key}>
+              <div className="stat-num" style={{color: STATUS_COLORS[label]}}>{statCounts[label] || 0}</div>
+              <div className="stat-label">{label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Toolbar */}
+        <div className="toolbar">
+          <h2 style={{fontSize: "1.1rem", color: "#2c3e50"}}>物件一覧</h2>
+          <div style={{display: "flex", gap: 8}}>
+            <button className="btn btn-sample btn-sm" onClick={addSample}>サンプル物件を追加</button>
+            <button className="btn btn-primary btn-sm" onClick={addNew}>＋ 新規物件</button>
+          </div>
+        </div>
+
+        {/* Property List */}
+        {properties.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-icon">🏢</div>
+            <p>物件がまだありません</p>
+            <button className="btn btn-sample" onClick={addSample}>サンプル物件を追加</button>
+            <span style={{margin: "0 8px", color: "#ccc"}}>または</span>
+            <button className="btn btn-primary" onClick={addNew}>新規物件を作成</button>
+          </div>
+        ) : (
+          <div className="prop-list">
+            {properties.slice().reverse().map(prop => {
+              const est = getEstimation(prop.id);
+              const name = prop.surveyData?.basic?.buildingName || prop.survey?.buildingName || "（名称未入力）";
+              const address = prop.surveyData?.basic?.address || "";
+              const wallArea = n(prop.survey?.wallArea) || 0;
+              return (
+                <div className="prop-card" key={prop.id}>
+                  <div className="prop-info">
+                    <div className="prop-name">
+                      {name}
+                      <span className="status-badge" style={{background: STATUS_COLORS[prop.status] || "#999", marginLeft: 10}}>
+                        {prop.status}
+                      </span>
+                    </div>
+                    <div className="prop-meta">
+                      {address && <span>{address}</span>}
+                      {wallArea > 0 && <span>外壁 {fmt(wallArea)}㎡</span>}
+                      {n(prop.surveyData?.basic?.buildingAge || prop.survey?.buildingAge) > 0 && <span>築{prop.surveyData?.basic?.buildingAge || prop.survey?.buildingAge}年</span>}
+                      {est && <span>見積 {fmtYen(est.estimateAmount || 0)}</span>}
+                      <span>更新: {prop.updatedAt}</span>
+                    </div>
+                  </div>
+                  <div className="prop-actions">
+                    <a className="btn btn-sm btn-outline" href={`survey.html?id=${prop.id}`}>調査編集</a>
+                    {(prop.status !== STATUS.SURVEY_DRAFT) && (
+                      <a className="btn btn-sm btn-primary" href={`estimation.html?id=${prop.id}`}>積算</a>
+                    )}
+                    <button className="btn btn-sm btn-danger" onClick={() => deleteProperty(prop.id, name)} style={{padding: "5px 8px"}}>✕</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="app-footer">※ デモ用システムです。データはブラウザ内に保存されます。</div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
