@@ -42,7 +42,7 @@ function App() {
     setEstimations(DB.getEstimations());
   }, []);
 
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { seedDemoData(); reload(); }, [reload]);
 
   const addSample = () => {
     const sd = createSampleSurveyData();

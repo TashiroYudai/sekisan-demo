@@ -256,6 +256,82 @@ function createSampleSurveyData() {
   return data;
 }
 
+// Second sample: smaller building
+function createSampleSurveyData2() {
+  const data = createEmptySurveyData();
+  data.basic = { buildingName: "グリーンハイツ C棟", address: "福岡県飯塚市菰田東1-12-5", buildingAge: "18", environment: "一般", desiredLifespan: "12", budgetPref: "できるだけ安く", existingPaint: "ウレタン", chalking: "軽度", notes: "" };
+  const s = (id, enabled, qty, breakdownQtys) => {
+    data.items[id].enabled = enabled;
+    if (qty !== undefined) data.items[id].qty = qty;
+    if (breakdownQtys && data.items[id].breakdown) breakdownQtys.forEach((q, i) => { if (data.items[id].breakdown[i]) data.items[id].breakdown[i].qty = q; });
+  };
+  s("scaffold", true, 320.5, [85.2, 78.3, 80.0, 77.0]);
+  s("wp_roof", true, 38.5, [8.0, 16.5, 14.0]);
+  s("wp_balcony", true, 15.6);
+  s("wp_corridor", true, 22.0);
+  s("wp_drain", true, 8, [3, 3, 2]);
+  s("pt_wall", true, 128.0, [35.0, 42.0, 24.0, 27.0]); data.items["pt_wall"].supplement = "モルタル";
+  s("pt_corridor_wall", true, 45.0); data.items["pt_corridor_wall"].supplement = "モルタル";
+  s("pt_balcony_wall", true, 30.2); data.items["pt_balcony_wall"].supplement = "モルタル";
+  s("pt_corridor_soffit", true, 48.0);
+  s("pt_balcony_soffit", true, 28.5);
+  s("ir_door_frame", true, 18.0); data.items["ir_door_frame"].supplement = "1970×880";
+  s("ir_stair", true, 2.5);
+  s("ac_gutter", true, 24.0, [12.0, 12.0]);
+  s("sl_alc_joint_tile", false, 0);
+  s("sl_alc_joint_alc", false, 0);
+  s("sl_sash", true, 95.0, [8.0, 8.0, 48.0, 31.0]);
+  s("sl_fitting", true, 42.0);
+  s("sl_fitting_door", true, 22.0);
+  s("sl_misc", true, 1);
+  s("br_survey_tile", false, 0);
+  s("br_survey_alc", true, 203.2);
+  s("br_crack_s_tile", false, 0);
+  s("br_crack_s_alc", true, 18.5);
+  s("br_crack_m_alc", true, 8.2);
+  s("br_float_alc", true, 2.0);
+  s("br_burst_s_alc", true, 6);
+  return data;
+}
+
+// Third sample: draft (incomplete)
+function createSampleSurveyData3() {
+  const data = createEmptySurveyData();
+  data.basic = { buildingName: "リバーサイドコート", address: "福岡県飯塚市堀池386-2", buildingAge: "30", environment: "一般", desiredLifespan: "", budgetPref: "特に指定なし", existingPaint: "アクリル", chalking: "重度", notes: "" };
+  const s = (id, enabled, qty) => { data.items[id].enabled = enabled; if (qty !== undefined) data.items[id].qty = qty; };
+  s("scaffold", true, 680);
+  s("wp_roof", true, 95);
+  s("wp_balcony", true, 42);
+  s("pt_wall", true, 310); data.items["pt_wall"].supplement = "45二丁掛タイル";
+  return data;
+}
+
+// Seed demo data on first visit
+function seedDemoData() {
+  if (DB.getProperties().length > 0) return false; // Already has data
+
+  // Property 1: survey complete + estimation done
+  const sd1 = createSampleSurveyData();
+  const prop1 = { id: "demo_001", surveyData: sd1, survey: surveyToLegacyFlat(sd1), status: STATUS.ESTIMATED, createdAt: "2026-03-10", updatedAt: "2026-03-15", photos: [] };
+  DB.saveProperty(prop1);
+  const est1Items = buildWorkItems(prop1.survey, sd1);
+  const dc1 = est1Items.reduce((s,i) => i.enabled ? s + getItemQty(i) * (i.prices[i.selectedSpec]||0) : s, 0);
+  const ea1 = (dc1 * 1.10) / (1 - 0.15);
+  DB.saveEstimation({ propertyId: "demo_001", items: est1Items, overheadRate: 10, profitRate: 15, estimateAmount: ea1, updatedAt: "2026-03-15" });
+
+  // Property 2: survey complete, no estimation yet
+  const sd2 = createSampleSurveyData2();
+  const prop2 = { id: "demo_002", surveyData: sd2, survey: surveyToLegacyFlat(sd2), status: STATUS.SURVEY_DONE, createdAt: "2026-03-14", updatedAt: "2026-03-16", photos: [] };
+  DB.saveProperty(prop2);
+
+  // Property 3: survey in progress (draft)
+  const sd3 = createSampleSurveyData3();
+  const prop3 = { id: "demo_003", surveyData: sd3, survey: surveyToLegacyFlat(sd3), status: STATUS.SURVEY_DRAFT, createdAt: "2026-03-17", updatedAt: "2026-03-17", photos: [] };
+  DB.saveProperty(prop3);
+
+  return true;
+}
+
 // Get total qty for a survey item (sum of breakdown or direct qty)
 function getSurveyItemQty(itemData) {
   if (!itemData || !itemData.enabled) return 0;
